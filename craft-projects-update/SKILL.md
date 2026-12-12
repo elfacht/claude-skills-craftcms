@@ -35,7 +35,8 @@ user confirms.
 | `git-flow` | `pr` = feature branch + PR, `direct` = commit on `production-branch` |
 | `base-branch` | `pr`: branch to start from and PR target. `direct`: same as `production-branch` |
 | `production-branch` | `main` or `master` |
-| `merge-after-tests` | `true`: squash-merge the PR when all checks pass. `false`: stop at the PR |
+| `staging-label` | Optional. `pr` only: label that deploys a PR to staging. Only one open PR per repo may carry it. Missing or `none`: no staging deploy |
+| `merge-after-tests` | `true`: squash-merge the PR when all checks pass. `ask`: wait for the user's GO, then squash-merge. `false`: stop at the PR |
 | `e2e` | Command run from the project root, or `none` |
 | `deploy` | Info only, shown in the summary |
 | `release` | Used by `craft-projects-release` |
@@ -109,10 +110,18 @@ All checks pass = no non-`200` URL and E2E green (or `none`).
 
 1. `git push -u origin <branch>`
 2. `gh pr create --fill --base <base-branch>` (add the check results to the PR body).
-3. If `merge-after-tests: true` and all checks pass:
-   `gh pr merge -s -d --subject "chore(deps): update craft cms to <version>"`, then
-   `git checkout <base-branch> && git pull --ff-only && git checkout <production-branch>`.
-4. Otherwise leave the PR open and report why.
+3. If `staging-label` is set and all checks pass: check for an open PR that holds the label
+   (`gh pr list --state open --label <staging-label>`). None: `gh pr edit <url> --add-label <staging-label>`.
+   Held by another PR: do not add the label and do not remove it from the other PR. Report
+   "staging busy (#<n>)".
+4. If `merge-after-tests: true` and all checks pass: merge (see below).
+5. If `merge-after-tests: ask` and all checks pass: leave the PR open, mark it "waiting for GO"
+   and continue with the next project. Step 10 asks for the GO.
+6. Otherwise leave the PR open and report why.
+
+Merge:
+`gh pr merge -s -d --subject "chore(deps): update craft cms to <version>"`, then
+`git checkout <base-branch> && git pull --ff-only && git checkout <production-branch>`.
 
 ## 9. Summary
 
@@ -122,3 +131,14 @@ One table for all projects:
 
 Below it: skipped projects with reason, "not configured" folders, snapshot names, and
 the `deploy` note of every project that needs a manual step.
+
+## 10. Wait for GO (`merge-after-tests: ask`)
+
+After the summary, ask once per PR marked "waiting for GO", in chat: show the PR link and the
+check results, ask the user to check it manually (on staging, if the PR carries the
+`staging-label`). If `base-branch` is the `production-branch`, say that the merge deploys to
+production. Wait for the answer.
+
+- GO: before merging, check that the PR is still open and its checks still pass
+  (`gh pr view <url> --json state,statusCheckRollup`). Then merge (see step 8).
+- No GO or a reported problem: leave the PR open. Report it in a final line.

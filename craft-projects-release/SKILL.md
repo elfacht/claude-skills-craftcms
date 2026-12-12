@@ -44,7 +44,8 @@ Nothing pending: report "nothing to release" and skip. Working tree not clean: r
 1. Run the commands of the `## Releasing` section in the project's `CLAUDE.md`, in order.
 2. Before the first push to `<production-branch>`, stop. Show the new version, the changelog
    entry and the commits. Ask for confirmation.
-3. Commands that only push `<base-branch>` (staging) may run without asking.
+3. If `<base-branch>` differs from `<production-branch>`, commands that only push
+   `<base-branch>` may run without asking.
 
 ## 4. Summary
 
